@@ -22,7 +22,7 @@ We embed the pyrochlore lattice $\mathcal{P}$ in $\mathbb{Z}^3$ as an FCC Bravai
 
 ## Proof of the Lower Bound ($e_0 \ge -5/8$)
 
-Every site $v \in \mathcal{P}$ belongs to two tetrahedra (one up, one down), whose union is a 7-site double-tetrahedron ("bowtie") cluster $B_v$ containing $12$ bonds. For any finite region $\Lambda \subset \mathcal{P}$, let $\Lambda_{\mathrm{int}} = \{v \in \Lambda : B_v \subset \Lambda\}$. Every tetrahedron completely contained in $\Lambda_{\mathrm{int}}$ contains $4$ sites, so each bulk nearest-neighbour bond appears in exactly $4$ clusters $B_v$ ($v \in \Lambda_{\mathrm{int}}$). All remaining bonds in $\Lambda$ lie within graph distance $2$ of $\partial\Lambda$, and each bond operator satisfies $\vec{S}_i \cdot \vec{S}_j \ge -3/4$, giving
+Every site $v \in \mathcal{P}$ belongs to two tetrahedra (one up, one down), whose union is a 7-site double-tetrahedron ("bowtie") cluster $B_v$ containing $12$ bonds. `certify_lower_bound()` explicitly checks across all $4$ sublattices that every bowtie has the exact same $12$-edge graph structure and that every nearest-neighbour bond incident to the origin unit cell belongs to **exactly $4$** clusters $B_v$. For any finite region $\Lambda \subset \mathcal{P}$, let $\Lambda_{\mathrm{int}} = \{v \in \Lambda : B_v \subset \Lambda\}$. Every tetrahedron completely contained in $\Lambda_{\mathrm{int}}$ contains $4$ sites, so each bulk nearest-neighbour bond appears in exactly $4$ clusters $B_v$ ($v \in \Lambda_{\mathrm{int}}$). All remaining bonds in $\Lambda$ lie within graph distance $2$ of $\partial\Lambda$, and each bond operator satisfies $\vec{S}_i \cdot \vec{S}_j \ge -3/4$, giving
 
 $$H_\Lambda = \frac{1}{4} \sum_{v \in \Lambda_{\mathrm{int}}} H_{B_v} + R_{\partial\Lambda}, \qquad R_{\partial\Lambda} \ge -c\,|\partial\Lambda|\,I$$
 
@@ -38,7 +38,7 @@ Consider the index-$12$ sublattice $L = \mathbb{Z}(2,0,0) + \mathbb{Z}(0,3,0) + 
 
 `CLUSTERS_FCC` specifies $4$ clusters $C_0, C_1, C_2, C_3 \subset \mathcal{P}$ of $12$ sites each (obtained by taking an 8-hexagon hard-hexagon covering of the $48$-site supercell and pairing adjacent hexagons into $4$ disjoint $12$-site clusters, each consisting of two $6$-site hexagons joined across a single shared tetrahedron, with $16$ intra-cluster bonds total). `certify_upper_bound()` explicitly verifies in exact integer arithmetic that:
 
-1. All $48$ sites in $C_0 \cup C_1 \cup C_2 \cup C_3$ map to $48$ **distinct** cosets of $\mathcal{P}/L$. Hence the translates $\{C_k + \vec{v} : \vec{v} \in L,\; k \in \{0,1,2,3\}\}$ form an exact partition of $\mathcal{P}$ into pairwise disjoint $12$-site clusters.
+1. `coset_mod_L` is invariant under the three generators $(2,0,0), (0,3,0), (0,1,2)$ of $L$ and takes exactly $48$ distinct values, and all $48$ sites in $C_0 \cup C_1 \cup C_2 \cup C_3$ map bijectively onto those $48$ cosets of $\mathcal{P}/L$. Hence the translates $\{C_k + \vec{v} : \vec{v} \in L,\; k \in \{0,1,2,3\}\}$ form an exact partition of $\mathcal{P}$ into pairwise disjoint $12$-site clusters (also directly checked in Cartesian coordinates over $3^3 = 27$ supercells).
 2. Computing all pairs with $\|p - q\|_2^2 = 2$ from the Cartesian coordinates of each $C_k$, all four clusters have the **exact same** $16$-edge induced nearest-neighbour graph under the given vertex orderings.
 
 ### 2. Exact Integer Total-Singlet Trial State and Variational Bound

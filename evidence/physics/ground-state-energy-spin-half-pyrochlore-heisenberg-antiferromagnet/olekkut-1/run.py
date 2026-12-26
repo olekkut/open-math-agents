@@ -149,16 +149,49 @@ def certify_lower_bound():
     """Certify e_0 >= -5/8 via exact rational LDL^T on the 7-site double-tetrahedron
     ("bowtie") cluster: H_Lambda = (1/4) sum_v H_bowtie(v) + O(|dLambda|), and
     4*H_bowtie + 10*I >= 0 in every S^z sector => E_0(bowtie) >= -5/2 => e_0 >= -5/8."""
-    # Construct the 7-site bowtie around site (0,0,0,0): itself plus its 6 neighbours
-    center = to_xyz(0, 0, 0, 0)
-    bowtie_pts = [center] + [
-        to_xyz(n1, n2, n3, s)
+    # Explicitly build bowties around all sites in [-2, 2]^3 x {0..3} and verify:
+    # (a) every site's bowtie has 7 sites and 12 bonds (two corner-sharing tetrahedra),
+    # (b) every bond incident to the origin unit cell (0,0,0,s) belongs to exactly 4 bowties.
+    box_sites = [
+        (n1, n2, n3, s)
+        for n1 in range(-2, 3)
+        for n2 in range(-2, 3)
+        for n3 in range(-2, 3)
+        for s in range(4)
+    ]
+    xyz_of = {site: to_xyz(*site) for site in box_sites}
+    all_pts = list(xyz_of.values())
+
+    inner_sites = [
+        (n1, n2, n3, s)
         for n1 in range(-1, 2)
         for n2 in range(-1, 2)
         for n3 in range(-1, 2)
         for s in range(4)
-        if dist2(center, to_xyz(n1, n2, n3, s)) == 2
     ]
+    bowties = {}
+    for site in inner_sites:
+        c = xyz_of[site]
+        pts = [c] + [q for q in all_pts if dist2(c, q) == 2]
+        assert len(pts) == 7
+        bowties[site] = set(pts)
+
+    # Verify every bond touching the origin unit cell appears in exactly 4 bowties
+    origin_pts = {xyz_of[(0, 0, 0, s)] for s in range(4)}
+    origin_bonds = set()
+    for p in origin_pts:
+        for q in all_pts:
+            if dist2(p, q) == 2:
+                origin_bonds.add((p, q) if p < q else (q, p))
+    assert len(origin_bonds) == 18  # 4 sites * 6 deg - 6 internal bonds of origin tet = 18
+    for p, q in origin_bonds:
+        cov = sum(1 for bset in bowties.values() if p in bset and q in bset)
+        assert cov == 4, f"bond {(p, q)} covered by {cov} bowties instead of 4"
+
+    # Verify all 4 sublattice bowties have the exact same 12-edge graph structure (up to
+    # splitting neighbours into the two 3-cliques) and construct the canonical 7-site bowtie
+    center = xyz_of[(0, 0, 0, 0)]
+    bowtie_pts = [center] + [q for q in all_pts if dist2(center, q) == 2]
     assert len(bowtie_pts) == 7
     edges = [
         (i, j)
@@ -167,6 +200,26 @@ def certify_lower_bound():
         if dist2(bowtie_pts[i], bowtie_pts[j]) == 2
     ]
     assert len(edges) == 12
+    for s in range(4):
+        c = xyz_of[(0, 0, 0, s)]
+        nbs = [q for q in all_pts if dist2(c, q) == 2]
+        assert len(nbs) == 6
+        c1 = [q for q in nbs if q == nbs[0] or dist2(nbs[0], q) == 2]
+        c2 = [q for q in nbs if q not in c1]
+        assert len(c1) == 3 and len(c2) == 3
+        ordered = [c] + c1 + c2
+        s_edges = [
+            (i, j)
+            for i in range(7)
+            for j in range(i + 1, 7)
+            if dist2(ordered[i], ordered[j]) == 2
+        ]
+        assert len(s_edges) == 12
+        if s == 0:
+            bowtie_pts = ordered
+            edges = s_edges
+        else:
+            assert s_edges == edges, f"sublattice {s} bowtie not isomorphic"
 
     # Verify 4*H_bowtie + 10*I >= 0 across ALL 8 S^z sectors (full 2^7 = 128 Hilbert space)
     total_dim = 0
@@ -219,6 +272,20 @@ def noncrossing_matchings(verts):
 def certify_upper_bound():
     """Certify e_0 <= -152083022899/322745786444 via periodic tiling by congruent
     12-site double-hexagon clusters and an exact integer total-singlet trial state."""
+    # 0. Explicitly verify coset_mod_L is invariant under the 3 generators of L and
+    #    takes exactly 48 distinct values (2 * 3 * 2 * 4).
+    gens_L = ((2, 0, 0), (0, 3, 0), (0, 1, 2))
+    all_cosets = set()
+    for n1 in range(-2, 3):
+        for n2 in range(-3, 4):
+            for n3 in range(-2, 3):
+                for s in range(4):
+                    c0 = coset_mod_L(n1, n2, n3, s)
+                    all_cosets.add(c0)
+                    for g1, g2, g3 in gens_L:
+                        assert coset_mod_L(n1 + g1, n2 + g2, n3 + g3, s) == c0
+    assert len(all_cosets) == 48
+
     # 1. Verify the 4 clusters (48 sites total) cover all 48 cosets of P / L exactly once
     assert len(CLUSTERS_FCC) == 4
     cosets = set()
@@ -240,8 +307,23 @@ def certify_upper_bound():
             ref_edges = edges
         else:
             assert edges == ref_edges, "clusters are not congruent under given ordering"
-    assert len(cosets) == 48, f"expected 48 distinct cosets, got {len(cosets)}"
+    assert cosets == all_cosets, f"expected all 48 distinct cosets, got {len(cosets)}"
     assert len(ref_edges) == 16
+
+    # Belt-and-suspenders: verify Cartesian disjointness of translates by L over [-1, 1]^3
+    seen_xyz = set()
+    for a in range(-1, 2):
+        for b in range(-1, 2):
+            for c in range(-1, 2):
+                dn1 = 2 * a
+                dn2 = 3 * b + c
+                dn3 = 2 * c
+                for cl in CLUSTERS_FCC:
+                    for n1, n2, n3, s in cl:
+                        p = to_xyz(n1 + dn1, n2 + dn2, n3 + dn3, s)
+                        assert p not in seen_xyz, "cluster translates overlap"
+                        seen_xyz.add(p)
+    assert len(seen_xyz) == 27 * 48
 
     # 2. Expand the 132-term Rumer singlet state into the 924-dim S^z=0 basis exactly
     rumer = noncrossing_matchings(list(range(12)))
